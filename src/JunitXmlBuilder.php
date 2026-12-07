@@ -339,7 +339,6 @@ class TestCase
     private $skipped = false;
     private $startTime;
     private $systemOut = '';
-    private $systemErr = '';
     private $assertions = 0;
 
     /**
@@ -437,18 +436,6 @@ class TestCase
     public function addSystemOut($output)
     {
         $this->systemOut .= $output;
-        return $this;
-    }
-
-    /**
-     * Add error output to this test case
-     *
-     * @param string $output The error output text
-     * @return self
-     */
-    public function addSystemErr($output)
-    {
-        $this->systemErr .= $output;
         return $this;
     }
 
@@ -553,12 +540,6 @@ class TestCase
             $systemOutElement = $doc->createElement('system-out');
             $systemOutElement->appendChild($this->createSafeCDATA($doc, $this->systemOut));
             $element->appendChild($systemOutElement);
-        }
-
-        if (!empty($this->systemErr)) {
-            $systemErrElement = $doc->createElement('system-err');
-            $systemErrElement->appendChild($this->createSafeCDATA($doc, $this->systemErr));
-            $element->appendChild($systemErrElement);
         }
 
         return $element;
