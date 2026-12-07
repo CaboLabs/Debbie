@@ -53,6 +53,37 @@ class CliJunitReportTest extends PHPUnitTestCase
         self::$xml = $xml;
     }
 
+    private function testClassCount(string $className, string $attribute): string
+    {
+        $suiteName = substr($className, 0, strrpos($className, '\\'));
+        foreach (self::$xml->getElementsByTagName('testsuite') as $testsuite) {
+            if ($testsuite->getAttribute('name') !== $suiteName) {
+                continue;
+            }
+
+            $tests = 0;
+            $count = 0;
+            foreach ($testsuite->getElementsByTagName('testcase') as $testcase) {
+                if ($testcase->getAttribute('classname') !== $className) {
+                    continue;
+                }
+
+                $tests++;
+                if ($attribute === 'tests'
+                    || ($attribute === 'failures' && $testcase->getElementsByTagName('failure')->length > 0)
+                    || ($attribute === 'errors' && $testcase->getElementsByTagName('error')->length > 0)) {
+                    $count++;
+                }
+            }
+
+            if ($tests > 0) {
+                return (string) $count;
+            }
+        }
+
+        $this->fail("Test class \"$className\" not found in suite \"$suiteName\"");
+    }
+
     private function testSuiteAttribute(string $suiteName, string $attribute): string
     {
         foreach (self::$xml->getElementsByTagName('testsuite') as $testsuite) {
@@ -77,13 +108,13 @@ class CliJunitReportTest extends PHPUnitTestCase
 
     /**
      * Verifies the overall totals produced by all fixture suites.
-     * Expect: 41 tests, 8 failures, 11 errors, and no skipped tests.
+     * Expect: 44 tests, 8 failures, 11 errors, and no skipped tests.
      */
     public function testOverallTotalsMatchTheKnownFixtures()
     {
         $testsuites = self::$xml->getElementsByTagName('testsuites')->item(0);
 
-        $this->assertSame('41', $testsuites->getAttribute('tests'));
+        $this->assertSame('44', $testsuites->getAttribute('tests'));
         $this->assertSame('8', $testsuites->getAttribute('failures'));
         $this->assertSame('11', $testsuites->getAttribute('errors'));
         $this->assertSame('0', $testsuites->getAttribute('skipped'));
@@ -95,11 +126,11 @@ class CliJunitReportTest extends PHPUnitTestCase
      */
     public function testFatalErrorWithOtherTestSuiteReportsFiveErrorsOutOfSixTests()
     {
-        $suiteName = 'tests\\fatal_error_with_other_test\\TestFatalErr';
+        $className = 'tests\\fatal_error_with_other_test\\TestFatalErr';
 
-        $this->assertSame('6', $this->testSuiteAttribute($suiteName, 'tests'));
-        $this->assertSame('0', $this->testSuiteAttribute($suiteName, 'failures'));
-        $this->assertSame('5', $this->testSuiteAttribute($suiteName, 'errors'));
+        $this->assertSame('6', $this->testClassCount($className, 'tests'));
+        $this->assertSame('0', $this->testClassCount($className, 'failures'));
+        $this->assertSame('5', $this->testClassCount($className, 'errors'));
     }
 
     /**
@@ -110,9 +141,9 @@ class CliJunitReportTest extends PHPUnitTestCase
     {
         // The suite fatal_error_without_other_test has 3 separate test case files,
         // one of them (TestCase) has no fatal error and must still be reported.
-        $this->assertSame('0', $this->testSuiteAttribute('tests\\fatal_error_without_other_test\\TestCase', 'errors'));
-        $this->assertSame('1', $this->testSuiteAttribute('tests\\fatal_error_without_other_test\\TestFatalErr2', 'errors'));
-        $this->assertSame('1', $this->testSuiteAttribute('tests\\fatal_error_without_other_test\\TestFatalErr3', 'errors'));
+        $this->assertSame('0', $this->testClassCount('tests\\fatal_error_without_other_test\\TestCase', 'errors'));
+        $this->assertSame('1', $this->testClassCount('tests\\fatal_error_without_other_test\\TestFatalErr2', 'errors'));
+        $this->assertSame('1', $this->testClassCount('tests\\fatal_error_without_other_test\\TestFatalErr3', 'errors'));
     }
 
     /**
@@ -121,8 +152,10 @@ class CliJunitReportTest extends PHPUnitTestCase
      */
     public function testSuite1ReportsOneFailurePerCase()
     {
-        $this->assertSame('1', $this->testSuiteAttribute('tests\\suite1\\TestCase11', 'failures'));
-        $this->assertSame('1', $this->testSuiteAttribute('tests\\suite1\\TestCase12', 'failures'));
+        $this->assertSame('5', $this->testSuiteAttribute('tests\\suite1', 'tests'));
+        $this->assertSame('2', $this->testSuiteAttribute('tests\\suite1', 'failures'));
+        $this->assertSame('1', $this->testClassCount('tests\\suite1\\TestCase11', 'failures'));
+        $this->assertSame('1', $this->testClassCount('tests\\suite1\\TestCase12', 'failures'));
     }
 
     /**
@@ -131,10 +164,10 @@ class CliJunitReportTest extends PHPUnitTestCase
      */
     public function testSuite3HasNoFailuresOrErrors()
     {
-        $this->assertSame('0', $this->testSuiteAttribute('tests\\suite3\\TestCase31', 'failures'));
-        $this->assertSame('0', $this->testSuiteAttribute('tests\\suite3\\TestCase31', 'errors'));
-        $this->assertSame('0', $this->testSuiteAttribute('tests\\suite3\\TestCase32', 'failures'));
-        $this->assertSame('0', $this->testSuiteAttribute('tests\\suite3\\TestCase32', 'errors'));
+        $this->assertSame('0', $this->testClassCount('tests\\suite3\\TestCase31', 'failures'));
+        $this->assertSame('0', $this->testClassCount('tests\\suite3\\TestCase31', 'errors'));
+        $this->assertSame('0', $this->testClassCount('tests\\suite3\\TestCase32', 'failures'));
+        $this->assertSame('0', $this->testClassCount('tests\\suite3\\TestCase32', 'errors'));
     }
 
     /**
@@ -143,11 +176,11 @@ class CliJunitReportTest extends PHPUnitTestCase
      */
     public function testSuiteLoremIpsumTestCase42HasFailuresAndAnError()
     {
-        $suiteName = 'tests\\suiteLoremIpsum\\TestCase42';
+        $className = 'tests\\suiteLoremIpsum\\TestCase42';
 
-        $this->assertSame('3', $this->testSuiteAttribute($suiteName, 'tests'));
-        $this->assertSame('2', $this->testSuiteAttribute($suiteName, 'failures'));
-        $this->assertSame('1', $this->testSuiteAttribute($suiteName, 'errors'));
+        $this->assertSame('3', $this->testClassCount($className, 'tests'));
+        $this->assertSame('2', $this->testClassCount($className, 'failures'));
+        $this->assertSame('1', $this->testClassCount($className, 'errors'));
     }
 
     /**
@@ -156,10 +189,10 @@ class CliJunitReportTest extends PHPUnitTestCase
      */
     public function testSuite5ReportsExpectedErrorsAndFailures()
     {
-        $this->assertSame('2', $this->testSuiteAttribute('tests\\suite5\\TestCase51', 'errors'));
-        $this->assertSame('0', $this->testSuiteAttribute('tests\\suite5\\TestCase52', 'failures'));
-        $this->assertSame('0', $this->testSuiteAttribute('tests\\suite5\\TestCase52', 'errors'));
-        $this->assertSame('1', $this->testSuiteAttribute('tests\\suite5\\TestCase53', 'failures'));
+        $this->assertSame('2', $this->testClassCount('tests\\suite5\\TestCase51', 'errors'));
+        $this->assertSame('0', $this->testClassCount('tests\\suite5\\TestCase52', 'failures'));
+        $this->assertSame('0', $this->testClassCount('tests\\suite5\\TestCase52', 'errors'));
+        $this->assertSame('1', $this->testClassCount('tests\\suite5\\TestCase53', 'failures'));
     }
 
 }

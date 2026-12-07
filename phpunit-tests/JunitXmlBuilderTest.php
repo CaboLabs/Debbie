@@ -64,21 +64,23 @@ class JunitXmlBuilderTest extends PHPUnitTestCase
         proc_close($process);
     }
 
-    private function findTestCase(string $suiteName, string $testName): \DOMElement
+    private function findTestCase(string $className, string $testName): \DOMElement
     {
+        $suiteName = substr($className, 0, strrpos($className, '\\'));
         foreach (self::$xml->getElementsByTagName('testsuite') as $testsuite) {
             if ($testsuite->getAttribute('name') !== $suiteName) {
                 continue;
             }
 
             foreach ($testsuite->getElementsByTagName('testcase') as $testcase) {
-                if ($testcase->getAttribute('name') === $testName) {
+                if ($testcase->getAttribute('classname') === $className
+                    && $testcase->getAttribute('name') === $testName) {
                     return $testcase;
                 }
             }
         }
 
-        $this->fail("Test case \"$testName\" not found in suite \"$suiteName\"");
+        $this->fail("Test case \"$testName\" not found in class \"$className\" and suite \"$suiteName\"");
     }
 
     /**
@@ -110,8 +112,8 @@ class JunitXmlBuilderTest extends PHPUnitTestCase
         );
         $failure = $testcase->getElementsByTagName('failure')->item(0);
 
-        $this->assertSame('This is happening', $failure->getAttribute('message'));
-        $this->assertSame('AssertionFailure', $failure->getAttribute('type'));
+        $this->assertSame('[test_this_is_another_test_53] This is happening', $failure->getAttribute('message'));
+        $this->assertSame('AssertionFailedError', $failure->getAttribute('type'));
     }
 
     /**
@@ -126,7 +128,7 @@ class JunitXmlBuilderTest extends PHPUnitTestCase
         );
         $error = $testcase->getElementsByTagName('error')->item(0);
 
-        $this->assertSame('This is an intentional warning', $error->getAttribute('message'));
+        $this->assertSame('[test_warning] This is an intentional warning', $error->getAttribute('message'));
         $this->assertSame('RuntimeError', $error->getAttribute('type'));
     }
 
@@ -169,9 +171,12 @@ class JunitXmlBuilderTest extends PHPUnitTestCase
             $this->assertSame('0', $testsuites->getAttribute('errors'));
             $this->assertCount(1, $xml->getElementsByTagName('testsuite'));
             $this->assertSame(
-                'tests\\suite1\\TestCase11',
+                'tests\\suite1',
                 $xml->getElementsByTagName('testsuite')->item(0)->getAttribute('name')
             );
+            foreach ($xml->getElementsByTagName('testcase') as $testcase) {
+                $this->assertSame('tests\\suite1\\TestCase11', $testcase->getAttribute('classname'));
+            }
         } finally {
             file_put_contents(self::$resultsFile, $fullReport);
         }
