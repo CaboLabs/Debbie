@@ -13,6 +13,18 @@ class JunitXmlBuilderTest extends PHPUnitTestCase
     private static string $resultsFile;
     private static \DOMDocument $xml;
 
+    public function testSystemErrIsIncludedInXml(): void
+    {
+        require_once dirname(__DIR__) . '/src/JunitXmlBuilder.php';
+
+        $testcase = new \CaboLabs\Debbie\TestCase('example', 'Example');
+        $testcase->addSystemErr('first ]]>')->addSystemErr(' second');
+        $document = new \DOMDocument();
+        $element = $testcase->toXMLElement($document);
+
+        $this->assertSame('first ]]> second', $element->getElementsByTagName('system-err')->item(0)->textContent);
+    }
+
     public static function setUpBeforeClass(): void
     {
         self::$projectRoot = dirname(__DIR__);
